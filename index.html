@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Football Tactics Board</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #2a2a2a;
+      color: #fff;
+      padding: 20px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    h1 {
+      margin-bottom: 20px;
+      font-size: 24px;
+      font-weight: 600;
+    }
+
+    /* Main container with max width */
+    .board-container {
+      width: 100%;
+      max-width: 1200px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      background: #4a90e2;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button:hover {
+      background: #357abd;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button.active {
+      background: #e67e22;
+    }
+
+    select {
+      background: #444;
+      color: white;
+      border: 2px solid #666;
+      padding: 10px 15px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+    }
+
+    select:hover {
+      border-color: #888;
+    }
+
+    label {
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Bench area for substitutes */
+    .bench {
+      background: #444;
+      border: 2px solid #666;
+      border-radius: 8px;
+      padding: 15px;
+      position: relative;
+      min-height: 100px;
+    }
+
+    .bench-label {
+      position: absolute;
+      top: 5px;
+      left: 10px;
+      font-size: 12px;
+      font-weight: bold;
+      color: #aaa;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* Pitch container maintains 16:9 aspect ratio */
+    .pitch-wrapper {
+      position: relative;
+      width: 100%;
+      padding-bottom: 56.25%; /* 16:9 aspect ratio */
+      background: #2d7a2d;
+      border: 4px solid #1a4d1a;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .pitch {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* SVG pitch markings */
+    svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Player marker styling */
+    .player {
+      position: absolute;
+      width: 72px;
+      height: 72px;
+      background: #ffd700;
+      border: 3px solid #333;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      font-weight: bold;
+      font-size: 16px;
+      color: #000;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+      transition: box-shadow 0.2s;
+      z-index: 10;
+    }
+
+    .player:hover {
+      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .player.dragging {
+      cursor: grabbing;
+      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.5);
+      z-index: 1000;
+    }
+
+    .player.swap-candidate {
+      border-color: #e74c3c;
+      border-width: 4px;
+      animation: pulse 0.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); }
+      50% { transform: translate(-50%, -50%) scale(1.1); }
+    }
+
+    /* Editable label */
+    .player-label {
+      background: transparent;
+      border: none;
+      text-align: center;
+      width: 100%;
+      font-weight: bold;
+      font-size: 16px;
+      color: #000;
+      outline: none;
+      cursor: text;
+    }
+
+    .player-label:focus {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+    }
+
+    /* Arrow styling */
+    .arrow {
+      position: absolute;
+      width: 200px;
+      height: 60px;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      z-index: 5;
+      transform-origin: center;
+    }
+
+    .arrow.dragging {
+      cursor: grabbing;
+      z-index: 1000;
+    }
+
+    .arrow svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .arrow-delete {
+      position: absolute;
+      top: -10px;
+      right: -10px;
+      width: 24px;
+      height: 24px;
+      background: #e74c3c;
+      border: 2px solid white;
+      border-radius: 50%;
+      color: white;
+      font-size: 16px;
+      line-height: 20px;
+      text-align: center;
+      cursor: pointer;
+      display: none;
+    }
+
+    .arrow:hover .arrow-delete {
+      display: block;
+    }
+
+    .rotate-handle {
+      position: absolute;
+      top: 50%;
+      right: -20px;
+      width: 30px;
+      height: 30px;
+      background: #4a90e2;
+      border: 2px solid white;
+      border-radius: 50%;
+      cursor: grab;
+      transform: translateY(-50%);
+      display: none;
+    }
+
+    .arrow:hover .rotate-handle {
+      display: block;
+    }
+
+    .rotate-handle:active {
+      cursor: grabbing;
+    }
+
+    .scale-handle {
+      position: absolute;
+      bottom: -15px;
+      right: -15px;
+      width: 30px;
+      height: 30px;
+      background: #27ae60;
+      border: 2px solid white;
+      border-radius: 50%;
+      cursor: nwse-resize;
+      display: none;
+    }
+
+    .arrow:hover .scale-handle {
+      display: block;
+    }
+
+    /* Instructions */
+    .instructions {
+      margin-top: 20px;
+      text-align: center;
+      font-size: 14px;
+      color: #aaa;
+    }
+  </style>
+</head>
+<body>
+  <h1>Football Tactics Board</h1>
+  
+  <div class="board-container">
+    <!-- Controls -->
+    <div class="controls">
+      <div class="control-group">
+        <label>
+          Size:
+          <select id="playerCountSelect">
+            <option value="5">5-a-side</option>
+            <option value="7">7-a-side</option>
+            <option value="9" selected>9-a-side</option>
+            <option value="11">11-a-side</option>
+          </select>
+        </label>
+      </div>
+      <div class="control-group">
+        <label>
+          Team:
+          <select id="teamSelect">
+            <option value="">Custom</option>
+            <option value="benfield">Benfield</option>
+            <option value="consett">Consett</option>
+          </select>
+        </label>
+      </div>
+      <button id="addArrowBtn">Add Arrow</button>
+      <button id="screenshotBtn">Download Image</button>
+    </div>
+
+    <!-- Substitutes bench -->
+    <div class="bench" id="bench">
+      <div class="bench-label">Substitutes</div>
+    </div>
+
+    <!-- Football pitch -->
+    <div class="pitch-wrapper" id="captureArea">
+      <div class="pitch" id="pitch">
+        <!-- SVG pitch markings -->
+        <svg viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <!-- Touchlines (outer rectangle) -->
+          <rect x="40" y="40" width="1520" height="820" 
+                fill="none" stroke="white" stroke-width="4"/>
+          
+          <!-- Halfway line -->
+          <line x1="800" y1="40" x2="800" y2="860" 
+                stroke="white" stroke-width="4"/>
+          
+          <!-- Center circle -->
+          <circle cx="800" cy="450" r="120" 
+                  fill="none" stroke="white" stroke-width="4"/>
+          <circle cx="800" cy="450" r="8" fill="white"/>
+          
+          <!-- Left penalty area -->
+          <rect x="40" y="225" width="220" height="450" 
+                fill="none" stroke="white" stroke-width="4"/>
+          
+          <!-- Left six-yard box -->
+          <rect x="40" y="337.5" width="80" height="225" 
+                fill="none" stroke="white" stroke-width="4"/>
+          
+          <!-- Left penalty spot -->
+          <circle cx="180" cy="450" r="6" fill="white"/>
+          
+          <!-- Left penalty arc -->
+          <path d="M 260 330 A 120 120 0 0 1 260 570" 
+                fill="none" stroke="white" stroke-width="4"/>
+          
+          <!-- Left goal -->
+          <rect x="0" y="375" width="40" height="150" 
+                fill="none" stroke="white" stroke-width="4"/>
+          
+          <!-- Right penalty area -->
+          <rect x="1340" y="225" width="220" height="450" 
+                fill="none" stroke="white" stroke-width="4"/>
+          
+          <!-- Right six-yard box -->
+          <rect x="1480" y="337.5" width="80" height="225" 
+                fill="none" stroke="white" stroke-width="4"/>
+          
+          <!-- Right penalty spot -->
+          <circle cx="1420" cy="450" r="6" fill="white"/>
+          
+          <!-- Right penalty arc -->
+          <path d="M 1340 330 A 120 120 0 0 0 1340 570" 
+                fill="none" stroke="white" stroke-width="4"/>
+          
+          <!-- Right goal -->
+          <rect x="1560" y="375" width="40" height="150" 
+                fill="none" stroke="white" stroke-width="4"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="instructions">
+    Click player names to edit • Drag players to swap or reposition • Drag arrows to move, blue handle to rotate, green handle to scale
+  </div>
+
+  <script>
+    // Team rosters
+    const teamRosters = {
+      benfield: ['Jayk', 'Greyson', 'Alex', 'Jakob', 'Oliver', 'Cooper', 'Zack', 'Joel', 'Harry', 'Kaylem', 'Arthur', 'Leo', 'Alfie'],
+      consett: ['Charlie', 'Daniel', 'Harry', 'Jakob', 'Oliver M', 'Oliver T', 'Ollie', 'Roman', 'Sebastian', 'Theo', 'Tom', 'Zac', 'Zack']
+    };
+
+    // Formation templates for different player counts
+    const formations = {
+      5: [ // 5-a-side (1-2-1)
+        { id: 'p1', label: 'GK', xPct: 10, yPct: 50 },
+        { id: 'p2', label: 'LB', xPct: 35, yPct: 30 },
+        { id: 'p3', label: 'RB', xPct: 35, yPct: 70 },
+        { id: 'p4', label: 'LW', xPct: 65, yPct: 35 },
+        { id: 'p5', label: 'RW', xPct: 65, yPct: 65 },
+      ],
+      7: [ // 7-a-side (1-2-3-1)
+        { id: 'p1', label: 'GK', xPct: 10, yPct: 50 },
+        { id: 'p2', label: 'LB', xPct: 28, yPct: 25 },
+        { id: 'p3', label: 'RB', xPct: 28, yPct: 75 },
+        { id: 'p4', label: 'LM', xPct: 50, yPct: 25 },
+        { id: 'p5', label: 'CM', xPct: 50, yPct: 50 },
+        { id: 'p6', label: 'RM', xPct: 50, yPct: 75 },
+        { id: 'p7', label: 'ST', xPct: 75, yPct: 50 },
+      ],
+      9: [ // 9-a-side (1-3-3-2)
+        { id: 'p1', label: 'GK', xPct: 10, yPct: 50 },
+        { id: 'p2', label: 'LB', xPct: 25, yPct: 20 },
+        { id: 'p3', label: 'CB', xPct: 25, yPct: 50 },
+        { id: 'p4', label: 'RB', xPct: 25, yPct: 80 },
+        { id: 'p5', label: 'LM', xPct: 50, yPct: 25 },
+        { id: 'p6', label: 'CM', xPct: 50, yPct: 50 },
+        { id: 'p7', label: 'RM', xPct: 50, yPct: 75 },
+        { id: 'p8', label: 'LW', xPct: 75, yPct: 35 },
+        { id: 'p9', label: 'RW', xPct: 75, yPct: 65 },
+      ],
+      11: [ // 11-a-side (1-4-3-3)
+        { id: 'p1', label: 'GK', xPct: 10, yPct: 50 },
+        { id: 'p2', label: 'LB', xPct: 25, yPct: 20 },
+        { id: 'p3', label: 'CB', xPct: 25, yPct: 40 },
+        { id: 'p4', label: 'CB', xPct: 25, yPct: 60 },
+        { id: 'p5', label: 'RB', xPct: 25, yPct: 80 },
+        { id: 'p6', label: 'CM', xPct: 45, yPct: 35 },
+        { id: 'p7', label: 'CM', xPct: 45, yPct: 65 },
+        { id: 'p8', label: 'CAM', xPct: 60, yPct: 50 },
+        { id: 'p9', label: 'LW', xPct: 75, yPct: 25 },
+        { id: 'p10', label: 'ST', xPct: 80, yPct: 50 },
+        { id: 'p11', label: 'RW', xPct: 75, yPct: 75 },
+      ]
+    };
+
+    // Data model: array of player objects
+    let players = [];
+    let currentPlayerCount = 9;
+    let currentTeam = '';
+
+    // Substitutes (always 5)
+    let substitutes = [
+      { id: 's1', label: 'SUB', xPct: 10, yPct: 50, area: 'bench' },
+      { id: 's2', label: 'SUB', xPct: 25, yPct: 50, area: 'bench' },
+      { id: 's3', label: 'SUB', xPct: 40, yPct: 50, area: 'bench' },
+      { id: 's4', label: 'SUB', xPct: 55, yPct: 50, area: 'bench' },
+      { id: 's5', label: 'SUB', xPct: 70, yPct: 50, area: 'bench' },
+    ];
+
+    // Arrows data model
+    const arrows = [];
+    let arrowIdCounter = 0;
+
+    // DOM references
+    const pitch = document.getElementById('pitch');
+    const bench = document.getElementById('bench');
+    const addArrowBtn = document.getElementById('addArrowBtn');
+    const screenshotBtn = document.getElementById('screenshotBtn');
+    const playerCountSelect = document.getElementById('playerCountSelect');
+    const teamSelect = document.getElementById('teamSelect');
+    const captureArea = document.getElementById('captureArea');
+
+    // Dragging state
+    let draggedPlayer = null;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+    let swapCandidate = null;
+
+    // Arrow dragging state
+    let draggedArrow = null;
+    let rotatingArrow = null;
+    let scalingArrow = null;
+    let scaleStartDistance = 0;
+    let scaleStartWidth = 0;
+
+    /**
+     * Initialize the board with a specific number of players
+     */
+    function initBoard(playerCount, team = '') {
+      // Clear existing players on pitch only
+      const existingPlayers = pitch.querySelectorAll('.player');
+      existingPlayers.forEach(p => p.remove());
+
+      // Clear existing subs on bench
+      const existingSubs = bench.querySelectorAll('.player');
+      existingSubs.forEach(s => s.remove());
+
+      // Get player names for the team
+      let playerNames = [];
+      if (team && teamRosters[team]) {
+        playerNames = teamRosters[team];
+      }
+
+      // Create new players based on formation
+      players = formations[playerCount].map((p, index) => {
+        const label = playerNames[index] || p.label;
+        return { ...p, label, area: 'pitch' };
+      });
+      
+      // Reset substitutes with team names if applicable
+      const subStartIndex = playerCount;
+      substitutes = [
+        { id: 's1', label: playerNames[subStartIndex] || 'SUB', xPct: 10, yPct: 50, area: 'bench' },
+        { id: 's2', label: playerNames[subStartIndex + 1] || 'SUB', xPct: 25, yPct: 50, area: 'bench' },
+        { id: 's3', label: playerNames[subStartIndex + 2] || 'SUB', xPct: 40, yPct: 50, area: 'bench' },
+        { id: 's4', label: playerNames[subStartIndex + 3] || 'SUB', xPct: 55, yPct: 50, area: 'bench' },
+        { id: 's5', label: playerNames[subStartIndex + 4] || 'SUB', xPct: 70, yPct: 50, area: 'bench' },
+      ];
+
+      // Add all players
+      players.forEach(player => createPlayerElement(player));
+      substitutes.forEach(sub => createPlayerElement(sub));
+
+      currentPlayerCount = playerCount;
+      currentTeam = team;
+    }
+
+    /**
+     * Create a player DOM element and add it to the appropriate container
+     */
+    function createPlayerElement(player) {
+      const div = document.createElement('div');
+      div.className = 'player';
+      div.id = player.id;
+      div.dataset.area = player.area;
+
+      // Create editable label
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'player-label';
+      input.value = player.label;
+      input.maxLength = 4;
+      
+      // Update data model when label changes
+      input.addEventListener('input', (e) => {
+        player.label = e.target.value.toUpperCase();
+      });
+
+      // Prevent drag when clicking input
+      input.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+      });
+
+      div.appendChild(input);
+
+      // Add to appropriate container
+      const container = player.area === 'pitch' ? pitch : bench;
+      container.appendChild(div);
+
+      // Position the player
+      positionPlayer(div, player);
+
+      // Setup drag handlers
+      setupDragHandlers(div, player);
+    }
+
+    /**
+     * Position a player element based on percentage coordinates
+     */
+    function positionPlayer(element, player) {
+      const container = element.parentElement;
+      const rect = container.getBoundingClientRect();
+      
+      // Calculate pixel position from percentage
+      const x = (player.xPct / 100) * rect.width;
+      const y = (player.yPct / 100) * rect.height;
+      
+      // Center the element on the coordinate
+      element.style.left = `${x}px`;
+      element.style.top = `${y}px`;
+      element.style.transform = 'translate(-50%, -50%)';
+    }
+
+    /**
+     * Setup pointer event handlers for drag functionality
+     */
+    function setupDragHandlers(element, player) {
+      element.addEventListener('pointerdown', (e) => {
+        // Don't drag if clicking on the input
+        if (e.target.tagName === 'INPUT') return;
+
+        draggedPlayer = { element, player };
+        element.classList.add('dragging');
+        element.setPointerCapture(e.pointerId);
+
+        // Calculate offset from element center
+        const rect = element.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        dragOffsetX = e.clientX - centerX;
+        dragOffsetY = e.clientY - centerY;
+
+        e.preventDefault();
+      });
+
+      element.addEventListener('pointermove', (e) => {
+        if (!draggedPlayer || draggedPlayer.element !== element) return;
+
+        const container = element.parentElement;
+        const rect = container.getBoundingClientRect();
+
+        // Calculate new position relative to container
+        const x = e.clientX - rect.left - dragOffsetX;
+        const y = e.clientY - rect.top - dragOffsetY;
+
+        // Constrain to container bounds
+        const maxX = rect.width;
+        const maxY = rect.height;
+        const constrainedX = Math.max(0, Math.min(x, maxX));
+        const constrainedY = Math.max(0, Math.min(y, maxY));
+
+        // Update element position
+        element.style.left = `${constrainedX}px`;
+        element.style.top = `${constrainedY}px`;
+
+        // Update data model with percentage
+        player.xPct = (constrainedX / rect.width) * 100;
+        player.yPct = (constrainedY / rect.height) * 100;
+
+        // Check for swap candidate
+        checkSwapCandidate(element, player, e);
+      });
+
+      element.addEventListener('pointerup', (e) => {
+        if (draggedPlayer && draggedPlayer.element === element) {
+          element.classList.remove('dragging');
+          element.releasePointerCapture(e.pointerId);
+          
+          // Perform swap if there's a candidate
+          if (swapCandidate) {
+            performSwap(player, swapCandidate);
+            swapCandidate.element.classList.remove('swap-candidate');
+            swapCandidate = null;
+          }
+          
+          draggedPlayer = null;
+        }
+      });
+
+      element.addEventListener('pointercancel', (e) => {
+        if (draggedPlayer && draggedPlayer.element === element) {
+          element.classList.remove('dragging');
+          if (swapCandidate) {
+            swapCandidate.element.classList.remove('swap-candidate');
+            swapCandidate = null;
+          }
+          draggedPlayer = null;
+        }
+      });
+    }
+
+    /**
+     * Check if dragged player is over another player for swapping
+     */
+    function checkSwapCandidate(draggedElement, draggedPlayerData, event) {
+      // Clear previous candidate
+      if (swapCandidate) {
+        swapCandidate.element.classList.remove('swap-candidate');
+        swapCandidate = null;
+      }
+
+      const draggedRect = draggedElement.getBoundingClientRect();
+      const draggedCenterX = draggedRect.left + draggedRect.width / 2;
+      const draggedCenterY = draggedRect.top + draggedRect.height / 2;
+
+      // Check all players and substitutes
+      const allPlayers = [...players, ...substitutes];
+      allPlayers.forEach(otherPlayer => {
+        if (otherPlayer.id === draggedPlayerData.id) return;
+
+        const otherElement = document.getElementById(otherPlayer.id);
+        if (!otherElement) return;
+        
+        const otherRect = otherElement.getBoundingClientRect();
+        const otherCenterX = otherRect.left + otherRect.width / 2;
+        const otherCenterY = otherRect.top + otherRect.height / 2;
+
+        // Calculate distance between centers
+        const distance = Math.sqrt(
+          Math.pow(draggedCenterX - otherCenterX, 2) + 
+          Math.pow(draggedCenterY - otherCenterY, 2)
+        );
+
+        // If within swap threshold (40px)
+        if (distance < 40) {
+          swapCandidate = { element: otherElement, player: otherPlayer };
+          otherElement.classList.add('swap-candidate');
+        }
+      });
+    }
+
+    /**
+     * Swap two players' positions and areas
+     */
+    function performSwap(player1, player2Data) {
+      const player2 = player2Data.player;
+      
+      // Swap positions
+      const tempX = player1.xPct;
+      const tempY = player1.yPct;
+      const tempArea = player1.area;
+
+      player1.xPct = player2.xPct;
+      player1.yPct = player2.yPct;
+      player1.area = player2.area;
+
+      player2.xPct = tempX;
+      player2.yPct = tempY;
+      player2.area = tempArea;
+
+      // Update DOM
+      const element1 = document.getElementById(player1.id);
+      const element2 = document.getElementById(player2.id);
+
+      element1.dataset.area = player1.area;
+      element2.dataset.area = player2.area;
+
+      const container1 = player1.area === 'pitch' ? pitch : bench;
+      const container2 = player2.area === 'pitch' ? pitch : bench;
+
+      container1.appendChild(element1);
+      container2.appendChild(element2);
+
+      positionPlayer(element1, player1);
+      positionPlayer(element2, player2);
+    }
+
+    /**
+     * Create and add an arrow to the pitch
+     */
+    function addArrow() {
+      const arrow = {
+        id: `arrow_${arrowIdCounter++}`,
+        x: 400,
+        y: 300,
+        rotation: 0,
+        scale: 1
+      };
+      arrows.push(arrow);
+      createArrowElement(arrow);
+    }
+
+    /**
+     * Create an arrow DOM element
+     */
+    function createArrowElement(arrow) {
+      const div = document.createElement('div');
+      div.className = 'arrow';
+      div.id = arrow.id;
+
+      // Arrow scales by changing tail length, not overall size
+      const baseLength = 180; // Base tail length
+      const tailLength = baseLength * arrow.scale;
+
+      // Create arrow SVG with dynamic tail length
+      div.innerHTML = `
+        <svg viewBox="0 0 200 60">
+          <defs>
+            <marker id="arrowhead_${arrow.id}" markerWidth="10" markerHeight="10" 
+                    refX="9" refY="3" orient="auto">
+              <polygon points="0 0, 10 3, 0 6" fill="#fff" />
+            </marker>
+          </defs>
+          <line x1="10" y1="30" x2="${10 + tailLength}" y2="30" 
+                stroke="#fff" stroke-width="4" 
+                marker-end="url(#arrowhead_${arrow.id})" />
+        </svg>
+        <div class="rotate-handle"></div>
+        <div class="scale-handle"></div>
+        <div class="arrow-delete">×</div>
+      `;
+
+      pitch.appendChild(div);
+      positionArrow(div, arrow);
+
+      // Setup arrow drag handlers
+      setupArrowDragHandlers(div, arrow);
+    }
+
+    /**
+     * Position an arrow based on its data
+     */
+    function positionArrow(element, arrow) {
+      element.style.left = `${arrow.x}px`;
+      element.style.top = `${arrow.y}px`;
+      // Keep the container size fixed, only the SVG content changes
+      element.style.width = `200px`;
+      element.style.height = `60px`;
+      element.style.transform = `translate(-50%, -50%) rotate(${arrow.rotation}deg)`;
+      
+      // Update the SVG line length
+      const line = element.querySelector('line');
+      if (line) {
+        const baseLength = 180;
+        const tailLength = baseLength * arrow.scale;
+        line.setAttribute('x2', (10 + tailLength).toString());
+      }
+    }
+
+    /**
+     * Setup drag, rotate, and scale handlers for arrows
+     */
+    function setupArrowDragHandlers(element, arrow) {
+      const rotateHandle = element.querySelector('.rotate-handle');
+      const scaleHandle = element.querySelector('.scale-handle');
+      const deleteBtn = element.querySelector('.arrow-delete');
+
+      // Delete arrow
+      deleteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const index = arrows.findIndex(a => a.id === arrow.id);
+        if (index > -1) arrows.splice(index, 1);
+        element.remove();
+      });
+
+      // Drag arrow
+      element.addEventListener('pointerdown', (e) => {
+        if (e.target === rotateHandle || e.target === scaleHandle || e.target === deleteBtn) return;
+
+        draggedArrow = { element, arrow };
+        element.classList.add('dragging');
+        element.setPointerCapture(e.pointerId);
+
+        const rect = element.getBoundingClientRect();
+        dragOffsetX = e.clientX - (rect.left + rect.width / 2);
+        dragOffsetY = e.clientY - (rect.top + rect.height / 2);
+
+        e.preventDefault();
+        e.stopPropagation();
+      });
+
+      element.addEventListener('pointermove', (e) => {
+        if (draggedArrow && draggedArrow.element === element) {
+          const pitchRect = pitch.getBoundingClientRect();
+          const x = e.clientX - pitchRect.left - dragOffsetX;
+          const y = e.clientY - pitchRect.top - dragOffsetY;
+
+          arrow.x = Math.max(0, Math.min(x, pitchRect.width));
+          arrow.y = Math.max(0, Math.min(y, pitchRect.height));
+
+          positionArrow(element, arrow);
+        }
+
+        if (rotatingArrow && rotatingArrow.element === element) {
+          const rect = element.getBoundingClientRect();
+          const centerX = rect.left + rect.width / 2;
+          const centerY = rect.top + rect.height / 2;
+
+          const angle = Math.atan2(e.clientY - centerY, e.clientX - centerX) * 180 / Math.PI;
+          arrow.rotation = angle;
+
+          positionArrow(element, arrow);
+        }
+
+        if (scalingArrow && scalingArrow.element === element) {
+          const rect = element.getBoundingClientRect();
+          const centerX = rect.left + rect.width / 2;
+          const centerY = rect.top + rect.height / 2;
+
+          const currentDistance = Math.sqrt(
+            Math.pow(e.clientX - centerX, 2) + Math.pow(e.clientY - centerY, 2)
+          );
+
+          const scaleChange = currentDistance / scaleStartDistance;
+          arrow.scale = Math.max(0.3, Math.min(3, scaleStartWidth * scaleChange));
+
+          positionArrow(element, arrow);
+        }
+      });
+
+      element.addEventListener('pointerup', (e) => {
+        if (draggedArrow && draggedArrow.element === element) {
+          element.classList.remove('dragging');
+          element.releasePointerCapture(e.pointerId);
+          draggedArrow = null;
+        }
+      });
+
+      // Rotate arrow
+      rotateHandle.addEventListener('pointerdown', (e) => {
+        rotatingArrow = { element, arrow };
+        rotateHandle.setPointerCapture(e.pointerId);
+
+        e.preventDefault();
+        e.stopPropagation();
+      });
+
+      rotateHandle.addEventListener('pointerup', (e) => {
+        if (rotatingArrow && rotatingArrow.element === element) {
+          rotateHandle.releasePointerCapture(e.pointerId);
+          rotatingArrow = null;
+        }
+      });
+
+      // Scale arrow
+      scaleHandle.addEventListener('pointerdown', (e) => {
+        scalingArrow = { element, arrow };
+        scaleHandle.setPointerCapture(e.pointerId);
+
+        const rect = element.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+
+        scaleStartDistance = Math.sqrt(
+          Math.pow(e.clientX - centerX, 2) + Math.pow(e.clientY - centerY, 2)
+        );
+        scaleStartWidth = arrow.scale;
+
+        e.preventDefault();
+        e.stopPropagation();
+      });
+
+      scaleHandle.addEventListener('pointerup', (e) => {
+        if (scalingArrow && scalingArrow.element === element) {
+          scaleHandle.releasePointerCapture(e.pointerId);
+          scalingArrow = null;
+        }
+      });
+    }
+
+    /**
+     * Take a screenshot of the pitch and download it
+     */
+    async function takeScreenshot() {
+      // Hide all interactive handles temporarily
+      const handles = document.querySelectorAll('.rotate-handle, .scale-handle, .arrow-delete');
+      handles.forEach(h => h.style.display = 'none');
+
+      try {
+        // Create a canvas
+        const canvas = document.createElement('canvas');
+        const rect = captureArea.getBoundingClientRect();
+        
+        // Set canvas size (2x for better quality)
+        const scale = 2;
+        canvas.width = rect.width * scale;
+        canvas.height = rect.height * scale;
+        
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+
+        // Draw background
+        ctx.fillStyle = '#2d7a2d';
+        ctx.fillRect(0, 0, rect.width, rect.height);
+
+        // Draw SVG
+        const svg = pitch.querySelector('svg');
+        const svgData = new XMLSerializer().serializeToString(svg);
+        const img = new Image();
+        const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(svgBlob);
+
+        img.onload = () => {
+          ctx.drawImage(img, 0, 0, rect.width, rect.height);
+          URL.revokeObjectURL(url);
+
+          // Draw players
+          const playerElements = pitch.querySelectorAll('.player');
+          playerElements.forEach(playerEl => {
+            const playerRect = playerEl.getBoundingClientRect();
+            const relX = playerRect.left - rect.left + playerRect.width / 2;
+            const relY = playerRect.top - rect.top + playerRect.height / 2;
+
+            // Draw circle
+            ctx.beginPath();
+            ctx.arc(relX, relY, 36, 0, 2 * Math.PI);
+            ctx.fillStyle = '#ffd700';
+            ctx.fill();
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Draw label
+            const label = playerEl.querySelector('.player-label').value;
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 16px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, relX, relY);
+          });
+
+          // Draw arrows
+          arrows.forEach(arrow => {
+            const arrowEl = document.getElementById(arrow.id);
+            const arrowRect = arrowEl.getBoundingClientRect();
+            const relX = arrowRect.left - rect.left + arrowRect.width / 2;
+            const relY = arrowRect.top - rect.top + arrowRect.height / 2;
+
+            ctx.save();
+            ctx.translate(relX, relY);
+            ctx.rotate(arrow.rotation * Math.PI / 180);
+
+            const baseLength = 180;
+            const tailLength = baseLength * arrow.scale;
+
+            // Draw arrow line (tail only scales)
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(-100 + 10, 0);
+            ctx.lineTo(-100 + 10 + tailLength, 0);
+            ctx.stroke();
+
+            // Draw arrowhead (stays same size)
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.moveTo(-100 + 10 + tailLength, -6);
+            ctx.lineTo(-100 + 10 + tailLength + 10, 0);
+            ctx.lineTo(-100 + 10 + tailLength, 6);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.restore();
+          });
+
+          // Download image
+          canvas.toBlob((blob) => {
+            const link = document.createElement('a');
+            link.download = `tactics_board_${Date.now()}.png`;
+            link.href = URL.createObjectURL(blob);
+            link.click();
+            URL.revokeObjectURL(link.href);
+          });
+        };
+
+        img.src = url;
+      } finally {
+        // Restore handles
+        handles.forEach(h => h.style.display = '');
+      }
+    }
+
+    /**
+     * Reposition all players and arrows when window resizes
+     */
+    function handleResize() {
+      [...players, ...substitutes].forEach(player => {
+        const element = document.getElementById(player.id);
+        if (element) {
+          positionPlayer(element, player);
+        }
+      });
+
+      arrows.forEach(arrow => {
+        const element = document.getElementById(arrow.id);
+        if (element) {
+          positionArrow(element, arrow);
+        }
+      });
+    }
+
+    // Debounce resize handler for performance
+    let resizeTimeout;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimeout);
+      resizeTimeout = setTimeout(handleResize, 100);
+    });
+
+    // Player count change handler
+    playerCountSelect.addEventListener('change', (e) => {
+      const count = parseInt(e.target.value);
+      initBoard(count, currentTeam);
+    });
+
+    // Team change handler
+    teamSelect.addEventListener('change', (e) => {
+      const team = e.target.value;
+      initBoard(currentPlayerCount, team);
+    });
+
+    // Add arrow button handler
+    addArrowBtn.addEventListener('click', addArrow);
+
+    // Screenshot button handler
+    screenshotBtn.addEventListener('click', takeScreenshot);
+
+    // Initialize board on load with 9-a-side
+    initBoard(9);
+  </script>
+</body>
+</html>
